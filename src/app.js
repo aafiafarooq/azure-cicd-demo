@@ -3,8 +3,8 @@ const express = require('express');
 const app = express();
 
 // Change this line in Step 4 to prove automatic deployment works.
-const VERSION = 'v1';
-const MESSAGE = 'Hello from Azure! Deployed by Azure DevOps CI/CD.';
+const VERSION = 'v2';
+const MESSAGE = 'Hello from Azure! this change was deployed automatically.';
 
 app.get('/', (req, res) => {
   res.send(`<!DOCTYPE html>
