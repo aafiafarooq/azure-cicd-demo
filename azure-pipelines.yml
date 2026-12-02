@@ -15,7 +15,7 @@ pr:
 variables:
   # >>> CHANGE THESE TWO VALUES to match what you create in the portal <<<
   azureSubscription: 'azure-connection'   # name of your Azure Resource Manager service connection
-  webAppName: 'YOUR-WEB-APP-NAME'         # name of your App Service (the part before .azurewebsites.net)
+  webAppName: 'cloudproject1'         # name of your App Service (the part before .azurewebsites.net)
 
   nodeVersion: '22.x'
   vmImage: 'ubuntu-latest'
