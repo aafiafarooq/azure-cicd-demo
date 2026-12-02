@@ -1,0 +1,89 @@
+# CI/CD pipeline for the Azure DevOps final project.
+# Stage 1 (Build): runs on every push to any branch -> install, unit test, package.
+# Stage 2 (Deploy): runs only for the main branch -> deploys to Azure App Service.
+
+trigger:
+  branches:
+    include:
+      - '*'          # build and test on every push, any branch
+
+pr:
+  branches:
+    include:
+      - main
+
+variables:
+  # >>> CHANGE THESE TWO VALUES to match what you create in the portal <<<
+  azureSubscription: 'azure-connection'   # name of your Azure Resource Manager service connection
+  webAppName: 'YOUR-WEB-APP-NAME'         # name of your App Service (the part before .azurewebsites.net)
+
+  nodeVersion: '22.x'
+  vmImage: 'ubuntu-latest'
+
+stages:
+  - stage: Build
+    displayName: 'Build and test'
+    jobs:
+      - job: BuildAndTest
+        displayName: 'Install, test, package'
+        pool:
+          vmImage: $(vmImage)
+        steps:
+          - task: NodeTool@0
+            displayName: 'Install Node.js $(nodeVersion)'
+            inputs:
+              versionSpec: $(nodeVersion)
+
+          - script: npm ci
+            displayName: 'npm ci (install dependencies)'
+
+          - script: npm test
+            displayName: 'Run unit tests'
+
+          - task: PublishTestResults@2
+            displayName: 'Publish test results'
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: 'JUnit'
+              testResultsFiles: 'test-results/junit.xml'
+              testRunTitle: 'Unit tests'
+
+          - script: npm prune --omit=dev
+            displayName: 'Remove dev dependencies'
+
+          - task: ArchiveFiles@2
+            displayName: 'Zip the app'
+            inputs:
+              rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
+              includeRootFolder: false
+              archiveType: 'zip'
+              archiveFile: '$(Build.ArtifactStagingDirectory)/app-$(Build.BuildId).zip'
+              replaceExistingArchive: true
+
+          - publish: '$(Build.ArtifactStagingDirectory)/app-$(Build.BuildId).zip'
+            displayName: 'Publish build artifact'
+            artifact: drop
+
+  - stage: Deploy
+    displayName: 'Deploy to Azure App Service'
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: DeployWebApp
+        displayName: 'Deploy web app'
+        environment: 'production'
+        pool:
+          vmImage: $(vmImage)
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: AzureWebApp@1
+                  displayName: 'Deploy to $(webAppName)'
+                  inputs:
+                    azureSubscription: ${{ variables.azureSubscription }}
+                    appType: 'webAppLinux'
+                    appName: $(webAppName)
+                    package: '$(Pipeline.Workspace)/drop/app-$(Build.BuildId).zip'
+                    runtimeStack: 'NODE|22-lts'
+                    startUpCommand: 'npm start'

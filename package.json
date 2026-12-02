@@ -1,0 +1,14 @@
+{
+  "name": "azure-cicd-demo",
+  "version": "1.0.0",
+  "description": "Cloud computing final project: CI/CD with Azure DevOps and Azure App Service",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "jest --ci --reporters=default --reporters=jest-junit"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": { "express": "^4.21.2" },
+  "devDependencies": { "jest": "^29.7.0", "jest-junit": "^16.0.0", "supertest": "^7.0.0" },
+  "jest-junit": { "outputDirectory": "test-results", "outputName": "junit.xml" }
+}
