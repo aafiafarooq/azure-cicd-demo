@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "lint": "eslint .",
-    "test": "jest --ci --coverage --reporters=default --reporters=jest-junit"
+    "test": "jest --ci --coverage --reporters=default --reporters=jest-junit",
+    "scan-demo": "node scripts/scan-demo.js"
   },
   "engines": {
     "node": ">=22"

@@ -1,0 +1,14 @@
+// Sentinel analytics rule: "Azure resource deleted"
+// Fires when anyone successfully deletes a resource in the subscription.
+// Rule settings: run every 5 minutes, look at the last 5 minutes of data
+// (or every 10 / last 10 if the Activity log arrives slowly).
+AzureActivity
+| where OperationNameValue endswith "/DELETE"
+| where ActivityStatusValue in ("Success", "Succeeded")
+| project
+    TimeGenerated,
+    Caller,
+    CallerIpAddress,
+    OperationNameValue,
+    ResourceGroup,
+    ResourceId = _ResourceId
