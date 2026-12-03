@@ -1,6 +1,9 @@
 # CI/CD pipeline for the Azure DevOps final project.
-# Stage 1 (Build): runs on every push to any branch -> install, unit test, package.
-# Stage 2 (Deploy): runs only for the main branch -> deploys to Azure App Service.
+# Stage 1 (Build): runs on every push to any branch.
+#   Quality gates: lint -> security audit -> unit tests with minimum coverage.
+#   If any gate fails, the pipeline stops and nothing is deployed.
+# Stage 2 (Deploy): runs only for the main branch.
+#   Deploys to Azure App Service, then checks the live site is healthy.
 
 trigger:
   branches:
@@ -13,9 +16,8 @@ pr:
       - main
 
 variables:
-  # >>> CHANGE THESE TWO VALUES to match what you create in the portal <<<
   azureSubscription: 'devops-identity'   # name of your Azure Resource Manager service connection
-  webAppName: 'cloudproject1'         # name of your App Service (the part before .azurewebsites.net)
+  webAppName: 'cloudproject1'            # name of your App Service
 
   nodeVersion: '22.x'
   vmImage: 'ubuntu-latest'
@@ -25,20 +27,29 @@ stages:
     displayName: 'Build and test'
     jobs:
       - job: BuildAndTest
-        displayName: 'Install, test, package'
+        displayName: 'Install, check quality, test, package'
         pool:
           vmImage: $(vmImage)
         steps:
-          - task: NodeTool@0
+          - task: UseNode@1
             displayName: 'Install Node.js $(nodeVersion)'
             inputs:
-              versionSpec: $(nodeVersion)
+              version: $(nodeVersion)
 
           - script: npm ci
             displayName: 'npm ci (install dependencies)'
 
+          # Quality gate 1: code style and common mistakes
+          - script: npm run lint
+            displayName: 'Quality gate: ESLint'
+
+          # Quality gate 2: known security problems in the packages the live app uses
+          - script: npm audit --omit=dev --audit-level=high
+            displayName: 'Quality gate: npm audit (high or critical fails the build)'
+
+          # Quality gate 3: unit tests + minimum code coverage (set in package.json)
           - script: npm test
-            displayName: 'Run unit tests'
+            displayName: 'Quality gate: unit tests and coverage'
 
           - task: PublishTestResults@2
             displayName: 'Publish test results'
@@ -48,8 +59,16 @@ stages:
               testResultsFiles: 'test-results/junit.xml'
               testRunTitle: 'Unit tests'
 
-          - script: npm prune --omit=dev
-            displayName: 'Remove dev dependencies'
+          - task: PublishCodeCoverageResults@2
+            displayName: 'Publish code coverage report'
+            condition: succeededOrFailed()
+            inputs:
+              summaryFileLocation: 'coverage/cobertura-coverage.xml'
+
+          - script: |
+              rm -rf coverage test-results
+              npm prune --omit=dev
+            displayName: 'Remove dev dependencies and reports'
 
           - task: ArchiveFiles@2
             displayName: 'Zip the app'
@@ -79,6 +98,7 @@ stages:
             deploy:
               steps:
                 - task: AzureWebApp@1
+                  name: deployToAzure
                   displayName: 'Deploy to $(webAppName)'
                   inputs:
                     azureSubscription: ${{ variables.azureSubscription }}
@@ -87,3 +107,27 @@ stages:
                     package: '$(Pipeline.Workspace)/drop/app-$(Build.BuildId).zip'
                     runtimeStack: 'NODE|22-lts'
                     startUpCommand: 'npm start'
+
+                # Post-deploy health check: call the live site and fail the run
+                # if it is down or is not running the version we just deployed.
+                - script: |
+                    APP_URL="$(deployToAzure.AppServiceApplicationUrl)"
+                    ZIP="$(Pipeline.Workspace)/drop/app-$(Build.BuildId).zip"
+                    EXPECTED=$(unzip -p "$ZIP" src/app.js | grep -oP "const VERSION = '\K[^']+")
+                    echo "Live site:        $APP_URL"
+                    echo "Expected version: $EXPECTED"
+
+                    for attempt in $(seq 1 10); do
+                      BODY=$(curl -s --max-time 30 "$APP_URL/api/health" || true)
+                      echo "Attempt $attempt: $BODY"
+                      if echo "$BODY" | grep -q '"status":"ok"' && echo "$BODY" | grep -q "\"version\":\"$EXPECTED\""; then
+                        echo "Health check passed: the live site is up and running version $EXPECTED"
+                        exit 0
+                      fi
+                      echo "Not ready yet, waiting 15 seconds..."
+                      sleep 15
+                    done
+
+                    echo "##vso[task.logissue type=error]Health check failed: $APP_URL/api/health did not return status ok with version $EXPECTED"
+                    exit 1
+                  displayName: 'Health check: live site is up and on the new version'

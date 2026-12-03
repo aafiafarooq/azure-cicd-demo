@@ -17,8 +17,21 @@ app.get('/', (req, res) => {
 </html>`);
 });
 
+// Health check: the pipeline calls this after every deploy to prove the
+// live site is really up and running the version that was just deployed.
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', version: VERSION });
+  res.json({
+    status: 'ok',
+    version: VERSION,
+    uptimeSeconds: Math.round(process.uptime()),
+  });
+});
+
+// Demo route for monitoring: it always fails with a server error (500), so we
+// can show the failure appearing in Application Insights and trigger the alert.
+app.get('/api/simulate-error', (req, res) => {
+  console.error('Simulated error requested at', new Date().toISOString());
+  res.status(500).json({ status: 'error', message: 'This is a simulated error for the monitoring demo' });
 });
 
 function add(a, b) {
