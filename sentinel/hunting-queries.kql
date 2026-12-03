@@ -1,0 +1,25 @@
+// Handy queries to run in Logs during the demo (pick "Last 1 hour" as the time range).
+
+// 1. Are the web logs arriving? Latest 20 requests.
+AppServiceHTTPLogs
+| project TimeGenerated, CIp, CsMethod, CsUriStem, ScStatus, UserAgent
+| order by TimeGenerated desc
+| take 20
+
+// 2. Status codes over time (switch the result to Chart).
+AppServiceHTTPLogs
+| summarize Requests = count() by bin(TimeGenerated, 1m), tostring(ScStatus)
+| render timechart
+
+// 3. Which IPs got the most "Not Found" answers?
+AppServiceHTTPLogs
+| where ScStatus == 404
+| summarize NotFound = count() by CIp, UserAgent
+| order by NotFound desc
+
+// 4. Recent changes and deletions in the subscription.
+AzureActivity
+| where ActivityStatusValue in ("Success", "Succeeded")
+| project TimeGenerated, Caller, OperationNameValue, ResourceGroup
+| order by TimeGenerated desc
+| take 20

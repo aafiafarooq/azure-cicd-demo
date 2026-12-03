@@ -1,0 +1,15 @@
+// Sentinel analytics rule: "Azure resource deleted"
+// Fires when anyone successfully deletes a resource in the subscription.
+// Rule type: NRT (near-real-time). It runs every minute and reads data by
+// the time it arrived, so a slow Activity log event is not missed.
+// Event grouping: trigger an alert for each event.
+AzureActivity
+| where OperationNameValue endswith "/DELETE"
+| where ActivityStatusValue in ("Success", "Succeeded")
+| project
+    TimeGenerated,
+    Caller,
+    CallerIpAddress,
+    OperationNameValue,
+    ResourceGroup,
+    ResourceId = _ResourceId
