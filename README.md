@@ -24,7 +24,7 @@ A small Node.js Express app for the cloud computing final project. Azure DevOps 
 
 The live app's web request logs (`AppServiceHTTPLogs`) and the subscription's Azure Activity log are sent to a Log Analytics workspace with Microsoft Sentinel turned on.
 
-- **SIEM (detect):** two scheduled analytics rules raise incidents. [`sentinel/web-scan-rule.kql`](sentinel/web-scan-rule.kql) flags one IP getting 20 or more 404 answers in 5 minutes (looks like a scan). [`sentinel/resource-deletion-rule.kql`](sentinel/resource-deletion-rule.kql) flags any deleted Azure resource.
+- **SIEM (detect):** two scheduled analytics rules raise incidents. [`sentinel/web-scan-rule.kql`](sentinel/web-scan-rule.kql) flags one IP getting 20 or more 404 answers within 15 minutes (looks like a scan). [`sentinel/resource-deletion-rule.kql`](sentinel/resource-deletion-rule.kql) flags any deleted Azure resource.
 - **SOAR (respond):** an automation rule tags each new incident and runs a Logic App playbook that emails the details and adds a comment to the incident.
 - **Demo:** `npm run scan-demo -- https://<your-app>.azurewebsites.net` sends 30 requests for missing pages (like `/wp-login.php`) to your own app. It refuses any host that is not `*.azurewebsites.net` or localhost.
 - Extra queries for the Logs page are in [`sentinel/hunting-queries.kql`](sentinel/hunting-queries.kql).

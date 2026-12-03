@@ -1,7 +1,8 @@
 // Sentinel analytics rule: "Possible web scan against cloudproject1"
 // Fires when one IP address gets 20 or more "404 Not Found" answers.
-// Rule settings: run every 5 minutes, look at the last 5 minutes of data,
-// create an incident when the query returns 1 or more results.
+// Rule settings: run every 5 minutes, look at the last 15 minutes of data
+// (catches logs that arrive late), suppress for 20 minutes after an alert
+// so one scan makes one incident, alert when the query returns any results.
 AppServiceHTTPLogs
 | where ScStatus == 404
 | extend ClientIP = coalesce(extract(@"^(\d{1,3}(\.\d{1,3}){3})", 1, CIp), CIp)
