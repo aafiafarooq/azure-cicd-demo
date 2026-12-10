@@ -15,14 +15,15 @@ az account set -s "$SUB"
 WSID=$(az monitor log-analytics workspace show -g "$RG" -n "$WS" --query id -o tsv)
 SI="https://management.azure.com$WSID/providers/Microsoft.SecurityInsights"
 API=api-version=2024-03-01
+RULE_API=api-version=2025-01-01-preview  # NRT rules need a newer API version
 TMP=$(mktemp -d)
 
 case "$STEP" in
 rules)
   curl -fsSL "$BASE/rule-web-scan.json" -o "$TMP/r1.json"
   curl -fsSL "$BASE/rule-resource-deleted.json" -o "$TMP/r2.json"
-  az rest -m put -u "$SI/alertRules/web-scan-cloudproject1?$API" -b @"$TMP/r1.json" -o none && echo "RULE1_OK"
-  az rest -m put -u "$SI/alertRules/azure-resource-deleted?$API" -b @"$TMP/r2.json" -o none && echo "RULE2_OK"
+  az rest -m put -u "$SI/alertRules/web-scan-cloudproject1?$RULE_API" -b @"$TMP/r1.json" -o none && echo "RULE1_OK"
+  az rest -m put -u "$SI/alertRules/azure-resource-deleted?$RULE_API" -b @"$TMP/r2.json" -o none && echo "RULE2_OK"
   ;;
 playbook)
   EMAIL=${2:?email}
