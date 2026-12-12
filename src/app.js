@@ -4,7 +4,7 @@ const app = express();
 
 // Change this line in Step 4 to prove automatic deployment works.
 const VERSION = 'v4';
-const MESSAGE = 'Hello from Azure again! this change was deployed automatically third time.';
+const MESSAGE = 'Hello from Azure again! this change was deployed automatically fourth time.';
 
 app.get('/', (req, res) => {
   res.send(`<!DOCTYPE html>
